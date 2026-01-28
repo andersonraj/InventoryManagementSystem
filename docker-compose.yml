@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: inventory-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: inventory
+      POSTGRES_DB: inventorydb
+    ports:
+      - "5432:5432"
+    volumes:
+      - inventory_pg:/var/lib/postgresql/data
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: inventory-backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      DATABASE_URL: postgresql://inventory:inventory@postgres:5432/inventorydb
+      JWT_SECRET: 8f2c6a9b5e3a4d1f7c9b0a2e6d8f1c3b5a7e9f0c2d4b6a8c1e3f5b7d9a1c3e5f
+      PORT: 4000
+      CORS_ORIGIN: auto
+      UPLOAD_DIR: uploads
+    ports:
+      - "4000:4000"
+    volumes:
+      - inventory_uploads:/app/uploads
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: auto
+        VITE_FORCE_LOGOUT_ON_LOAD: "true"
+    container_name: inventory-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  inventory_pg:
+  inventory_uploads:

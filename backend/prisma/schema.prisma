@@ -1,0 +1,135 @@
+// Prisma schema for local inventory management
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum TransactionKind {
+  IN
+  OUT
+  ADJUST
+}
+
+enum IncidentStatus {
+  OPEN
+  IN_REVIEW
+  CLOSED
+}
+
+enum IncidentType {
+  DAMAGE
+  MISSING
+  OTHER
+}
+
+model User {
+  id          String   @id @default(uuid()) @db.Uuid
+  username    String   @unique
+  passwordHash String
+  role        Role
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  lastLoginAt DateTime?
+
+  categories   Category[]
+  products     Product[]
+  transactions Transaction[]
+  incidents    Incident[]
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  isActive    Boolean  @default(true)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  createdBy User   @relation(fields: [createdById], references: [id])
+  products  Product[]
+}
+
+model Product {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  sku         String?
+  categoryId  String?  @db.Uuid
+  cost        Float?
+  price       Float?
+  lowStockThreshold Int?
+  expiryAlertDays   Int?
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category   Category? @relation(fields: [categoryId], references: [id])
+  createdBy  User      @relation(fields: [createdById], references: [id])
+  barcodes   Barcode[]
+  transactions Transaction[]
+  batches    ProductBatch[]
+}
+
+model Barcode {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  productId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model Transaction {
+  id        String          @id @default(uuid()) @db.Uuid
+  productId String          @db.Uuid
+  batchId   String?         @db.Uuid
+  qty       Int
+  kind      TransactionKind
+  note      String?
+  userId    String          @db.Uuid
+  createdAt DateTime        @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+  batch   ProductBatch? @relation(fields: [batchId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+}
+
+model ProductBatch {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @db.Uuid
+  expiryDate DateTime?
+  createdAt  DateTime @default(now())
+
+  product      Product       @relation(fields: [productId], references: [id])
+  transactions Transaction[]
+}
+
+model Incident {
+  id          String         @id @default(uuid()) @db.Uuid
+  type        IncidentType?
+  note        String
+  status      IncidentStatus @default(OPEN)
+  createdById String         @db.Uuid
+  createdAt   DateTime       @default(now())
+
+  createdBy User            @relation(fields: [createdById], references: [id])
+  photos    IncidentPhoto[]
+}
+
+model IncidentPhoto {
+  id         String   @id @default(uuid()) @db.Uuid
+  incidentId String   @db.Uuid
+  filePath   String
+  mimeType   String
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id])
+}
